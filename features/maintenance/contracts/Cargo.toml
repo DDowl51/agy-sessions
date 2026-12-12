@@ -1,0 +1,17 @@
+[package]
+name = "maintenance-contracts"
+description = "契约：安全删除指定会话与批量清理空会话。"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[features]
+testing = []
+
+[dependencies]
+kernel-api.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

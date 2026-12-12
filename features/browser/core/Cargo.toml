@@ -1,0 +1,17 @@
+[package]
+name = "browser-core"
+description = "纯逻辑：会话列表卡片排版、相对时间、体积格式化、预览拼装与快捷键清单。"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+catalog-contracts.workspace = true
+clock-contract.workspace = true
+jiff.workspace = true
+picker-tui-contract.workspace = true
+preview-contracts.workspace = true
+
+[lints]
+workspace = true

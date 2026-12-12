@@ -1,0 +1,17 @@
+[package]
+name = "catalog-contracts"
+description = "契约：只读查询会话列表、子会话、全文检索与单条会话详情。"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[features]
+testing = []
+
+[dependencies]
+kernel-api.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,20 @@
+[package]
+name = "interactive-exec-contract"
+description = "契约：校验目录存在性并在前台接管终端运行交互式外部命令。"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[features]
+testing = []
+
+[dependencies]
+kernel-api.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+
+[lints]
+workspace = true

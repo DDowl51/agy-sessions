@@ -1,0 +1,29 @@
+[package]
+name = "picker-tui-ratatui"
+description = "系统服务：基于 ratatui 的双栏交互式列表选择与预览界面。"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[package.metadata.component]
+id = "picker-tui-ratatui"
+
+[dependencies]
+interactive-exec-contract.workspace = true
+kernel-api.workspace = true
+log-contract.workspace = true
+picker-tui-contract.workspace = true
+ratatui.workspace = true
+serde.workspace = true
+tokio.workspace = true
+unicode-width.workspace = true
+
+[dev-dependencies]
+interactive-exec-contract = { workspace = true, features = ["testing"] }
+log-contract = { workspace = true, features = ["testing"] }
+picker-tui-contract = { workspace = true, features = ["testing"] }
+testkit.workspace = true
+
+[lints]
+workspace = true

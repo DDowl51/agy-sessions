@@ -1,0 +1,15 @@
+[package]
+name = "preview-core"
+description = "纯逻辑：解析 transcript.jsonl 并清洗提取最近对话轮次。"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+preview-contracts.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

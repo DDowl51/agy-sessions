@@ -1,0 +1,17 @@
+[package]
+name = "preview-contracts"
+description = "契约：加载单个会话的最近对话轮次预览。"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[features]
+testing = []
+
+[dependencies]
+kernel-api.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

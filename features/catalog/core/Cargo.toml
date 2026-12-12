@@ -1,0 +1,15 @@
+[package]
+name = "catalog-core"
+description = "纯逻辑：会话 URI 解码、时间解析、过滤排序、FTS5 查询转义与标题回退。"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+catalog-contracts.workspace = true
+jiff.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

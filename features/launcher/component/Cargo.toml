@@ -1,0 +1,27 @@
+[package]
+name = "launcher"
+description = "应用功能：校验会话原工作目录并生成 agy --resume 交接命令。"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[package.metadata.component]
+id = "launcher"
+
+[dependencies]
+interactive-exec-contract.workspace = true
+kernel-api.workspace = true
+launcher-contracts.workspace = true
+launcher-core.workspace = true
+log-contract.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+interactive-exec-contract = { workspace = true, features = ["testing"] }
+log-contract = { workspace = true, features = ["testing"] }
+testkit.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

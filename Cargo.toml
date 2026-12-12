@@ -1,0 +1,88 @@
+[workspace]
+resolver = "3"
+members = ["apps/*", "contracts/*", "services/*", "features/*/*", "tests/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/DDowl51/agy-sessions"
+publish = false
+
+[workspace.dependencies]
+# 共享内核与通用系统服务（来自 ../mk-kit）
+kernel-api = { path = "../mk-kit/crates/kernel-api" }
+boot = { path = "../mk-kit/crates/boot" }
+boot-build = { path = "../mk-kit/crates/boot-build" }
+config-doc = { path = "../mk-kit/crates/config-doc" }
+testkit = { path = "../mk-kit/crates/testkit" }
+
+cli-contract = { path = "../mk-kit/contracts/cli" }
+clock-contract = { path = "../mk-kit/contracts/clock" }
+exec-contract = { path = "../mk-kit/contracts/exec" }
+files-contract = { path = "../mk-kit/contracts/files" }
+log-contract = { path = "../mk-kit/contracts/log" }
+sql-contract = { path = "../mk-kit/contracts/sql" }
+
+clock-system = { path = "../mk-kit/services/clock-system" }
+exec-tokio = { path = "../mk-kit/services/exec-tokio" }
+files-std = { path = "../mk-kit/services/files-std" }
+log-stderr = { path = "../mk-kit/services/log-stderr" }
+storage-sqlite = { path = "../mk-kit/services/storage-sqlite" }
+
+# 本仓库系统服务契约与实现
+sqlite-ro-contract = { path = "contracts/sqlite-ro" }
+lock-probe-contract = { path = "contracts/lock-probe" }
+interactive-exec-contract = { path = "contracts/interactive-exec" }
+picker-tui-contract = { path = "contracts/picker-tui" }
+
+sqlite-ro = { path = "services/sqlite-ro" }
+lock-probe-flock = { path = "services/lock-probe-flock" }
+interactive-exec-unix = { path = "services/interactive-exec-unix" }
+picker-tui-ratatui = { path = "services/picker-tui-ratatui" }
+
+# 本仓库应用功能
+aliases-contracts = { path = "features/aliases/contracts" }
+aliases = { path = "features/aliases/component" }
+
+preview-contracts = { path = "features/preview/contracts" }
+preview-core = { path = "features/preview/core" }
+preview = { path = "features/preview/component" }
+
+catalog-contracts = { path = "features/catalog/contracts" }
+catalog-core = { path = "features/catalog/core" }
+catalog = { path = "features/catalog/component" }
+
+launcher-contracts = { path = "features/launcher/contracts" }
+launcher-core = { path = "features/launcher/core" }
+launcher = { path = "features/launcher/component" }
+
+maintenance-contracts = { path = "features/maintenance/contracts" }
+maintenance-core = { path = "features/maintenance/core" }
+maintenance = { path = "features/maintenance/component" }
+
+browser-core = { path = "features/browser/core" }
+browser = { path = "features/browser/component" }
+
+# 外部依赖（与 ../mk-kit 版本保持一致）
+jiff = { version = "0.2", features = ["serde"] }
+ratatui = "0.30"
+rusqlite = { version = "0.40", features = ["bundled", "hooks"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "process"] }
+unicode-width = "0.2"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+
+[profile.dev.package."*"]
+opt-level = 2

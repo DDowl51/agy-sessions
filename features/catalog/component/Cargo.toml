@@ -1,0 +1,32 @@
+[package]
+name = "catalog"
+description = "应用功能：汇总 agy 会话元数据、子会话、磁盘体积、活跃状态与 FTS5 检索。"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[package.metadata.component]
+id = "catalog"
+
+[dependencies]
+aliases-contracts.workspace = true
+catalog-contracts.workspace = true
+catalog-core.workspace = true
+files-contract.workspace = true
+kernel-api.workspace = true
+lock-probe-contract.workspace = true
+log-contract.workspace = true
+sqlite-ro-contract.workspace = true
+
+[dev-dependencies]
+aliases-contracts = { workspace = true, features = ["testing"] }
+files-contract = { workspace = true, features = ["testing"] }
+lock-probe-contract = { workspace = true, features = ["testing"] }
+log-contract = { workspace = true, features = ["testing"] }
+sqlite-ro-contract = { workspace = true, features = ["testing"] }
+testkit.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

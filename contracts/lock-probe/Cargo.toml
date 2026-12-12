@@ -1,0 +1,19 @@
+[package]
+name = "lock-probe-contract"
+description = "契约：非阻塞探测根目录内指定文件路径的文件锁占用状态。"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[features]
+testing = []
+
+[dependencies]
+kernel-api.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+
+[lints]
+workspace = true

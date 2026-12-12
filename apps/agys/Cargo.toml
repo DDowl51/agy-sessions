@@ -1,0 +1,38 @@
+[package]
+name = "agys"
+description = "启动器 agys：agy 历史会话的交互式 TUI 选择与管理器。"
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+boot.workspace = true
+cli-contract.workspace = true
+kernel-api.workspace = true
+picker-tui-contract.workspace = true
+serde_json.workspace = true
+
+# 链接进本进程的组件（build.rs 按此列表自动生成登记引用）
+aliases.workspace = true
+browser.workspace = true
+catalog.workspace = true
+clock-system.workspace = true
+exec-tokio.workspace = true
+files-std.workspace = true
+interactive-exec-unix.workspace = true
+launcher.workspace = true
+lock-probe-flock.workspace = true
+log-stderr.workspace = true
+maintenance.workspace = true
+picker-tui-ratatui.workspace = true
+preview.workspace = true
+sqlite-ro.workspace = true
+storage-sqlite.workspace = true
+
+[build-dependencies]
+boot-build.workspace = true
+
+[lints]
+workspace = true

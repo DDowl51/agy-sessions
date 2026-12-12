@@ -1,0 +1,23 @@
+[package]
+name = "interactive-exec-unix"
+description = "系统服务：校验目录并在前台继承标准流运行交互式外部命令。"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[package.metadata.component]
+id = "interactive-exec-unix"
+
+[dependencies]
+interactive-exec-contract.workspace = true
+kernel-api.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+interactive-exec-contract = { workspace = true, features = ["testing"] }
+tempfile.workspace = true
+testkit.workspace = true
+
+[lints]
+workspace = true

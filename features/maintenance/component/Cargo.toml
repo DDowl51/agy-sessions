@@ -1,0 +1,31 @@
+[package]
+name = "maintenance"
+description = "应用功能：调用 agy conversations clean 安全删除指定会话或清理空会话。"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[package.metadata.component]
+id = "maintenance"
+
+[dependencies]
+aliases-contracts.workspace = true
+catalog-contracts.workspace = true
+exec-contract.workspace = true
+kernel-api.workspace = true
+log-contract.workspace = true
+maintenance-contracts.workspace = true
+maintenance-core.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+aliases-contracts = { workspace = true, features = ["testing"] }
+catalog-contracts = { workspace = true, features = ["testing"] }
+exec-contract = { workspace = true, features = ["testing"] }
+log-contract = { workspace = true, features = ["testing"] }
+testkit.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

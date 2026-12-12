@@ -1,0 +1,20 @@
+[package]
+name = "sqlite-ro-contract"
+description = "契约：只读查询外部 SQLite 数据库（含 FTS5），不建库、不写入。"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[features]
+testing = []
+
+[dependencies]
+kernel-api.workspace = true
+sql-contract.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+
+[lints]
+workspace = true

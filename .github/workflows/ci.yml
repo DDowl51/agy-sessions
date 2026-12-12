@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout agy-sessions
+        uses: actions/checkout@v4
+        with:
+          path: agy-sessions
+
+      - name: Checkout mk-kit
+        uses: actions/checkout@v4
+        with:
+          repository: DDowl51/mk-kit
+          path: mk-kit
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cargo cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: agy-sessions -> target
+
+      - name: Run full checks
+        working-directory: agy-sessions
+        run: ./scripts/check.sh

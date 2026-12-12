@@ -1,0 +1,25 @@
+[package]
+name = "lock-probe-flock"
+description = "系统服务：通过操作系统文件锁非阻塞探测文件锁占用状态。"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[package.metadata.component]
+id = "lock-probe-flock"
+
+[dependencies]
+kernel-api.workspace = true
+lock-probe-contract.workspace = true
+serde.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+lock-probe-contract = { workspace = true, features = ["testing"] }
+serde_json.workspace = true
+tempfile.workspace = true
+testkit.workspace = true
+
+[lints]
+workspace = true
