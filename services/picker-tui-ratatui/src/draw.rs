@@ -7,7 +7,7 @@ use ratatui::Frame;
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
+use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::state::{Mode, PickerState};
@@ -113,6 +113,145 @@ fn to_ratatui_line(line: &TextLine, palette: Palette) -> Line<'static> {
     Line::from(spans)
 }
 
+struct WrapToken {
+    text: String,
+    style: Style,
+    width: usize,
+    is_space: bool,
+}
+
+fn push_styled(spans: &mut Vec<Span<'static>>, style: Style, text: &str) {
+    if text.is_empty() {
+        return;
+    }
+    if let Some(last) = spans.last_mut()
+        && last.style == style
+    {
+        last.content.to_mut().push_str(text);
+        return;
+    }
+    spans.push(Span::styled(text.to_owned(), style));
+}
+
+fn tokenize_line(line: &Line<'static>) -> Vec<WrapToken> {
+    let mut tokens = Vec::new();
+    for span in &line.spans {
+        let style = span.style;
+        let mut ascii_word = String::new();
+        let flush_word = |word: &mut String, out: &mut Vec<WrapToken>| {
+            if !word.is_empty() {
+                let text = std::mem::take(word);
+                let width = text.len();
+                out.push(WrapToken {
+                    text,
+                    style,
+                    width,
+                    is_space: false,
+                });
+            }
+        };
+
+        for ch in span.content.chars() {
+            if ch == '\t' {
+                flush_word(&mut ascii_word, &mut tokens);
+                for _ in 0..4 {
+                    tokens.push(WrapToken {
+                        text: " ".to_owned(),
+                        style,
+                        width: 1,
+                        is_space: true,
+                    });
+                }
+                continue;
+            }
+            if ch.is_control() {
+                flush_word(&mut ascii_word, &mut tokens);
+                continue;
+            }
+            if ch == ' ' {
+                flush_word(&mut ascii_word, &mut tokens);
+                tokens.push(WrapToken {
+                    text: " ".to_owned(),
+                    style,
+                    width: 1,
+                    is_space: true,
+                });
+                continue;
+            }
+            if ch.is_ascii() {
+                ascii_word.push(ch);
+                continue;
+            }
+            flush_word(&mut ascii_word, &mut tokens);
+            let w = ch.width().unwrap_or(0);
+            if w > 0 {
+                tokens.push(WrapToken {
+                    text: ch.to_string(),
+                    style,
+                    width: w,
+                    is_space: false,
+                });
+            }
+        }
+        flush_word(&mut ascii_word, &mut tokens);
+    }
+    tokens
+}
+
+/// 按终端显示宽度严格折行，保证每行总宽度严格不超过 `max_cols`。
+///
+/// 不依赖 `ratatui` 内置 `WordWrapper`（其对非空白长 CJK 片段在奇数宽度下会产出
+/// `max_cols + 1` 的超宽行，导致 2 列宽字符落在终端最右列并触发终端自动换行覆盖左栏）。
+fn wrap_styled_lines(lines: Vec<Line<'static>>, max_cols: usize) -> Vec<Line<'static>> {
+    if max_cols == 0 {
+        return Vec::new();
+    }
+    let mut out = Vec::with_capacity(lines.len());
+    for line in lines {
+        let tokens = tokenize_line(&line);
+        if tokens.is_empty() {
+            out.push(Line::default());
+            continue;
+        }
+        let mut cur_spans: Vec<Span<'static>> = Vec::new();
+        let mut used = 0usize;
+
+        for tok in tokens {
+            if used + tok.width <= max_cols {
+                push_styled(&mut cur_spans, tok.style, &tok.text);
+                used += tok.width;
+            } else if tok.width <= max_cols {
+                if !cur_spans.is_empty() {
+                    out.push(Line::from(std::mem::take(&mut cur_spans)));
+                    used = 0;
+                }
+                if !tok.is_space {
+                    push_styled(&mut cur_spans, tok.style, &tok.text);
+                    used = tok.width;
+                }
+            } else {
+                // 超长 ASCII 词（如 URL）按字符严格折行
+                for ch in tok.text.chars() {
+                    let cw = ch.width().unwrap_or(0);
+                    if cw == 0 || cw > max_cols {
+                        continue;
+                    }
+                    if used + cw > max_cols && !cur_spans.is_empty() {
+                        out.push(Line::from(std::mem::take(&mut cur_spans)));
+                        used = 0;
+                    }
+                    let mut buf = [0u8; 4];
+                    let s = ch.encode_utf8(&mut buf);
+                    push_styled(&mut cur_spans, tok.style, s);
+                    used += cw;
+                }
+            }
+        }
+        out.push(Line::from(cur_spans));
+    }
+    out
+}
+
 /// 渲染整帧界面。
 pub fn render(frame: &mut Frame<'_>, state: &mut PickerState, no_color: bool) {
     let palette = Palette { no_color };
@@ -193,25 +332,28 @@ fn render_search(frame: &mut Frame<'_>, area: Rect, state: &PickerState, palette
     } else {
         palette.style(StyleTone::Dim)
     };
+    let max_cols = usize::from(area.width).saturating_sub(1);
     let mut spans = Vec::new();
+    let mut used = 0usize;
     if !state.view.header.search_tag.is_empty() {
-        spans.push(Span::styled(
-            format!("{} ", state.view.header.search_tag),
-            tag_style,
-        ));
+        let tag = format!("{} ", state.view.header.search_tag);
+        let clipped = truncate_width(&tag, max_cols.saturating_sub(used));
+        used += clipped.width();
+        spans.push(Span::styled(clipped, tag_style));
     }
-    spans.push(Span::styled("> ", tag_style));
+    if used + 2 <= max_cols {
+        spans.push(Span::styled("> ", tag_style));
+        used += 2;
+    }
+    let avail = max_cols.saturating_sub(used);
     if state.query.is_empty() && !searching {
-        spans.push(Span::styled(
-            state.view.header.search_placeholder.clone(),
-            palette.style(StyleTone::Dim),
-        ));
+        let placeholder = truncate_width(&state.view.header.search_placeholder, avail);
+        spans.push(Span::styled(placeholder, palette.style(StyleTone::Dim)));
     } else {
-        spans.push(Span::styled(
-            state.query.clone(),
-            palette.style(StyleTone::Normal),
-        ));
-        if searching {
+        let cursor_w = usize::from(searching);
+        let query = truncate_width(&state.query, avail.saturating_sub(cursor_w));
+        spans.push(Span::styled(query, palette.style(StyleTone::Normal)));
+        if searching && avail >= 1 {
             spans.push(Span::styled("▏", palette.style(StyleTone::Accent)));
         }
     }
@@ -237,12 +379,14 @@ fn render_list(frame: &mut Frame<'_>, area: Rect, state: &mut PickerState, palet
         } else {
             state.view.empty_message.clone()
         };
-        let p = Paragraph::new(Line::from(Span::styled(
-            format!("  {msg}"),
-            palette.style(StyleTone::Dim),
-        )))
-        .wrap(Wrap { trim: false });
-        frame.render_widget(p, area);
+        let wrapped = wrap_styled_lines(
+            vec![Line::from(Span::styled(
+                format!("  {msg}"),
+                palette.style(StyleTone::Dim),
+            ))],
+            usize::from(area.width).saturating_sub(1),
+        );
+        frame.render_widget(Paragraph::new(wrapped), area);
         return;
     }
 
@@ -350,45 +494,46 @@ fn format_item_lines(
 }
 
 fn render_preview(frame: &mut Frame<'_>, area: Rect, state: &PickerState, palette: Palette) {
+    // 左右各留 1 列安全留白，避免宽字符紧贴终端最右列触发自动换行
     let padded = Rect {
         x: area.x.saturating_add(1),
         y: area.y,
-        width: area.width.saturating_sub(1),
+        width: area.width.saturating_sub(2),
         height: area.height,
     };
     if padded.width < 4 || padded.height < 2 {
         return;
     }
+    let max_cols = usize::from(padded.width);
 
     let Some(preview) = &state.preview else {
         let p = Paragraph::new(Line::from(Span::styled(
-            "选择一项查看详情",
+            truncate_width("选择一项查看详情", max_cols),
             palette.style(StyleTone::Dim),
         )));
         frame.render_widget(p, padded);
         return;
     };
 
-    let mut lines: Vec<Line<'static>> = Vec::new();
-    let title = truncate_width(&preview.title, usize::from(padded.width));
-    lines.push(Line::from(Span::styled(
+    let mut raw_lines: Vec<Line<'static>> = Vec::new();
+    let title = truncate_width(&preview.title, max_cols);
+    raw_lines.push(Line::from(Span::styled(
         title,
         palette.style(StyleTone::Strong),
     )));
     for ml in &preview.meta_lines {
-        lines.push(to_ratatui_line(ml, palette));
+        raw_lines.push(to_ratatui_line(ml, palette));
     }
-    lines.push(Line::from(Span::styled(
-        "─".repeat(usize::from(padded.width)),
+    raw_lines.push(Line::from(Span::styled(
+        "─".repeat(max_cols),
         palette.border(),
     )));
     for bl in &preview.body_lines {
-        lines.push(to_ratatui_line(bl, palette));
+        raw_lines.push(to_ratatui_line(bl, palette));
     }
 
-    let p = Paragraph::new(lines)
-        .wrap(Wrap { trim: false })
-        .scroll((state.preview_scroll, 0));
+    let wrapped = wrap_styled_lines(raw_lines, max_cols);
+    let p = Paragraph::new(wrapped).scroll((state.preview_scroll, 0));
     frame.render_widget(p, padded);
 }
 
@@ -465,16 +610,19 @@ fn render_prompt_modal(
     let inner = block.inner(rect);
     frame.render_widget(block, rect);
 
-    let lines = vec![
-        Line::from(vec![
-            Span::styled("> ", palette.style(StyleTone::Accent)),
-            Span::styled(buffer.to_owned(), palette.style(StyleTone::Normal)),
-            Span::styled("▏", palette.style(StyleTone::Accent)),
-        ]),
-        Line::from(""),
-        Line::from(Span::styled(hint.to_owned(), palette.style(StyleTone::Dim))),
-    ];
-    frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), inner);
+    let lines = wrap_styled_lines(
+        vec![
+            Line::from(vec![
+                Span::styled("> ", palette.style(StyleTone::Accent)),
+                Span::styled(buffer.to_owned(), palette.style(StyleTone::Normal)),
+                Span::styled("▏", palette.style(StyleTone::Accent)),
+            ]),
+            Line::from(""),
+            Line::from(Span::styled(hint.to_owned(), palette.style(StyleTone::Dim))),
+        ],
+        usize::from(inner.width),
+    );
+    frame.render_widget(Paragraph::new(lines), inner);
 }
 
 fn render_confirm_modal(
@@ -512,7 +660,8 @@ fn render_confirm_modal(
         Span::raw("   "),
         Span::styled("[Esc/n] 取消", palette.style(StyleTone::Dim)),
     ]));
-    frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), inner);
+    let wrapped = wrap_styled_lines(lines, usize::from(inner.width));
+    frame.render_widget(Paragraph::new(wrapped), inner);
 }
 
 #[cfg(test)]
@@ -585,5 +734,103 @@ mod tests {
             .join("\n");
         assert!(rendered.contains("测试项目标题"), "actual:\n{rendered}");
         assert!(rendered.contains("正文详情内容"), "actual:\n{rendered}");
+    }
+
+    #[test]
+    fn preview_wide_chars_never_overflow_right_edge() {
+        let long_cjk = "* **ascii-patrol**：非常惊艳的终端横版动作游戏（类似加强版月球车），动画流畅、带音效支持，画面表现力远超一般字符游戏。";
+        // 覆盖奇偶多种终端宽度，复现 WordWrapper 在右边界溢出 2 列宽字符的问题
+        for term_w in 100_u16..=220 {
+            let mut state = PickerState::new(true, 80);
+            state.apply_list(
+                ListView {
+                    header: HeaderState {
+                        title: "选择器".to_owned(),
+                        status: "1 项".to_owned(),
+                        search_tag: "[过滤]".to_owned(),
+                        search_placeholder: "按 / 搜索".to_owned(),
+                        in_subview: false,
+                        actions: vec![],
+                    },
+                    items: vec![PickerItem {
+                        id: "1".to_owned(),
+                        marker: None,
+                        title: "左侧条目".to_owned(),
+                        badges: vec![],
+                        meta: vec![TextSpan::dim("刚刚")],
+                    }],
+                    empty_message: "无".to_owned(),
+                },
+                None,
+            );
+            state.apply_preview(
+                "1".to_owned(),
+                PreviewContent {
+                    title: "标题".to_owned(),
+                    meta_lines: vec![],
+                    body_lines: vec![TextLine::plain(long_cjk, StyleTone::Normal)],
+                },
+            );
+
+            let backend = TestBackend::new(term_w, 16);
+            let mut terminal = Terminal::new(backend).unwrap();
+            terminal.draw(|f| render(f, &mut state, false)).unwrap();
+
+            let buf = terminal.backend().buffer();
+            for y in 0..16_u16 {
+                for x in 0..term_w {
+                    let sym = buf[(x, y)].symbol();
+                    let w = u16::try_from(sym.width()).unwrap_or(1);
+                    assert!(
+                        x + w <= term_w,
+                        "term_w={term_w} 在 ({x}, {y}) 处写入宽字符 {sym:?} (width={w}) 超出右边界，会导致终端自动换行覆盖左侧列"
+                    );
+                }
+            }
+            // 右栏预览行最右列保留 1 列安全留白，绝不落字
+            for y in 3..15_u16 {
+                assert_eq!(
+                    buf[(term_w - 1, y)].symbol(),
+                    " ",
+                    "term_w={term_w} 行 {y} 最右列应保留空白"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn wrap_styled_lines_handles_cjk_ascii_urls_and_controls() {
+        let lines = vec![
+            Line::from("* **ascii-patrol**：非常惊艳的终端横版动作游戏"),
+            Line::from("链接 https://example.com/very/long/path/without/spaces\t\r\x1b[31m结束"),
+            Line::default(),
+        ];
+        for max_cols in [10usize, 11, 15, 20, 21] {
+            let wrapped = wrap_styled_lines(lines.clone(), max_cols);
+            assert!(wrapped.len() >= 3);
+            for l in &wrapped {
+                assert!(
+                    l.width() <= max_cols,
+                    "max_cols={max_cols} 出现超宽行 {:?} (width={})",
+                    l,
+                    l.width()
+                );
+            }
+            // 首行不应出现孤立的 `*`
+            let first: String = wrapped[0]
+                .spans
+                .iter()
+                .map(|s| s.content.as_ref())
+                .collect();
+            assert!(first.starts_with("* "), "first={first:?}");
+            // 原始控制字符不应保留
+            let joined: String = wrapped
+                .iter()
+                .flat_map(|l| l.spans.iter().map(|s| s.content.as_ref()))
+                .collect();
+            assert!(!joined.contains('\r'));
+            assert!(!joined.contains('\x1b'));
+            assert!(joined.contains("动作游戏"));
+        }
     }
 }
